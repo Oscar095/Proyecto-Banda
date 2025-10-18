@@ -20,9 +20,11 @@
 
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
-        {% for category, message in messages %}
-          <div class="msg {{ 'ok' if category == 'success' else 'err' }}">{{ message }}</div>
-        {% endfor %}
+        <ul class="flashes">
+          {% for category, message in messages %}
+            <li class="{{ category }}">{{ message }}</li>
+          {% endfor %}
+        </ul>
       {% endif %}
     {% endwith %}
 

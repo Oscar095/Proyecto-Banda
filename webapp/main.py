@@ -1,7 +1,7 @@
 import pandas as pd
 import numpy as np
 import requests as req
-from flask import Flask
+from flask import flash
 import requests
 import pandas as pd
 from sqlalchemy import create_engine, text
@@ -37,7 +37,7 @@ params = urllib.parse.quote_plus(
 engine_str = f"mssql+pyodbc:///?odbc_connect={params}"
 engine = create_engine(engine_str)
 
-def cargar_datos(codigo_barras,docto, item, cod_barras_item, bodega, lote, cantidad):
+def cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad):
     try:
        with engine.begin() as conn:  
         payload = {
@@ -47,7 +47,7 @@ def cargar_datos(codigo_barras,docto, item, cod_barras_item, bodega, lote, canti
                 "f350_id_tipo_docto": "EPT",
                 "f350_consec_docto": 1,
                 "f350_fecha": str(datetime.datetime.now().strftime('%Y%m%d')),
-                "f350_notas": ""
+                "f350_notas": "Sistema Automatizado",
                 }
             ],
             #Movimiento
@@ -57,7 +57,7 @@ def cargar_datos(codigo_barras,docto, item, cod_barras_item, bodega, lote, canti
                 "f470_consec_docto": 1,
                 "f470_nro_registro": 1,
                 "f850_consec_docto": int(docto),
-                "f470_id_item": int(item),
+                "f470_id_item": "",
                 "f470_referencia_item": "",
                 "f470_codigo_barras": str(cod_barras_item),
                 "f470_id_ext1_detalle": "",
@@ -75,26 +75,40 @@ def cargar_datos(codigo_barras,docto, item, cod_barras_item, bodega, lote, canti
             if response.status_code == 200:
                 # Marcar registro como enviado
                 conn.execute(
-                    text(f"""INSERT INTO cargas_pt (codigo_barras, fecha, documento, estado)
-                        VALUES
-                        {codigo_barras,datetime.datetime.now(),docto,1}
-                          """)
+                    text("""
+                        INSERT INTO cargas_pt (codigo_raw, codigo_barras, fecha, documento, estado)
+                        VALUES (:codigo_raw, :codigo_barras, :fecha, :documento, :estado)
+                    """),
+                    {
+                        "codigo_raw" : codigo_raw,
+                        "codigo_barras": cod_barras_item,
+                        "fecha": datetime.datetime.now(),
+                        "documento": docto,
+                        "estado": 1
+                    }
                 )
-                print(f"Registro del {docto} enviado y actualizado.")
+
+                flash(f"Registro del {docto} enviado y actualizado.")
             else:
 
                 conn.execute(
-                    text(f"""INSERT INTO cargas_pt (codigo_barras, fecha, documento, estado)
-                        VALUES
-                        {codigo_barras,datetime.datetime.now(),docto,2,response.text}
-                          """)
+                    text("""
+                        INSERT INTO cargas_pt (codigo_raw, codigo_barras, fecha, documento, estado, codigo_error)
+                        VALUES (:codigo_raw, :codigo_barras, :fecha, :documento, :estado,:codigo_error)
+                    """),
+                    {
+                        "codigo_raw" : codigo_raw,
+                        "codigo_barras": cod_barras_item,
+                        "fecha": datetime.datetime.now(),
+                        "documento": docto,
+                        "estado": 1,
+                        "codigo_error" : response.text
+                    }
                 )
-                print(f"Registro del {docto} no pudo ser cargado Error: {response.text}")
+                flash(f"Registro del {docto} no pudo ser cargado Error: {response.text}")
 
         except Exception as e:
-            print(f"Excepción en envío del ID: {e}")
-    
+            flash(f"Excepción en envío del ID: {e}")
+        
     except Exception as e:
-        print(f"Error : {e}")
-
-cargar_datos("14365 9357 2600010188 020 202508130000014 1000 01",14365,9357,2600010188,"020",202508130000014,1000)
+        flash(f"Error : {e}")
