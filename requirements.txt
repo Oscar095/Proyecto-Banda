@@ -1,6 +1,11 @@
 pandas
 numpy
 requests
-flask
 dotenv
 sqlalchemy
+Flask==2.2.2
+Flask-WTF==1.0.0
+pyzbar==0.1.8
+opencv-python
+Werkzeug==2.2.2
+pyodbc

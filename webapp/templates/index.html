@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Lectura de Código de Barras</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; margin: 2rem; }
+    .wrap { max-width: 520px; margin: auto; }
+    input[type="text"] { width: 100%; padding: 12px; font-size: 1.1rem; }
+    button { margin-top: 12px; padding: 10px 16px; font-size: 1rem; }
+    .msg { margin: 10px 0; padding: 10px; border-radius: 6px; }
+    .ok { background: #e6ffed; border: 1px solid #57d681; }
+    .err { background: #ffecec; border: 1px solid #ff7a7a; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Lectura de Código de Barras</h1>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="msg {{ 'ok' if category == 'success' else 'err' }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="/">
+      <label for="codigo">Código:</label>
+      <input id="codigo" name="codigo" type="text" autofocus autocomplete="off" />
+      <button type="submit">Enviar</button>
+    </form>
+
+    <script>
+      // Enfoca el input y permite que Enter del lector envíe el formulario
+      const input = document.getElementById('codigo');
+      input.focus();
+    </script>
+  </div>
+</body>
+</html>

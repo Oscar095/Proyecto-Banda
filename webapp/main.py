@@ -86,7 +86,7 @@ def cargar_datos(codigo_barras,docto, item, cod_barras_item, bodega, lote, canti
                 conn.execute(
                     text(f"""INSERT INTO cargas_pt (codigo_barras, fecha, documento, estado)
                         VALUES
-                        {codigo_barras,datetime.datetime.now(),docto,1,response.status_code+response.text}
+                        {codigo_barras,datetime.datetime.now(),docto,2,response.text}
                           """)
                 )
                 print(f"Registro del {docto} no pudo ser cargado Error: {response.text}")
@@ -96,3 +96,5 @@ def cargar_datos(codigo_barras,docto, item, cod_barras_item, bodega, lote, canti
     
     except Exception as e:
         print(f"Error : {e}")
+
+cargar_datos("14365 9357 2600010188 020 202508130000014 1000 01",14365,9357,2600010188,"020",202508130000014,1000)
