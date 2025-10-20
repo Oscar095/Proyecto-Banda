@@ -112,3 +112,36 @@ def cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad):
         
     except Exception as e:
         flash(f"Error : {e}")
+
+def verificar_codigo(codigo_raw) -> bool:
+    try:
+        with engine.begin() as conn:
+            result = conn.execute(
+                text("""
+                    SELECT COUNT(*) FROM cargas_pt
+                    WHERE codigo_raw = :codigo_raw AND estado = 1
+                """),
+                {"codigo_raw": codigo_raw}
+            )
+            count = result.scalar()
+            return count is not None
+    except Exception as e:
+        flash(f"Error al verificar código: {e}")
+        return False
+    
+def ultimas_cargas(limit: int = 10):
+    """Retorna las últimas N filas de la tabla cargas_pt ordenadas por fecha desc."""
+    try:
+        limit = int(limit)
+        sql = f"""
+            SELECT TOP {limit}
+                codigo_raw, codigo_barras, fecha, documento, estado, codigo_error
+            FROM cargas_pt
+            ORDER BY fecha DESC
+        """
+        with engine.begin() as conn:
+            result = conn.execute(text(sql))
+            return [dict(row._mapping) for row in result]
+    except Exception as e:
+        flash(f"Error al cargar últimas filas: {e}", "error")
+        return []    

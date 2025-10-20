@@ -1,5 +1,5 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
-from webapp.main import cargar_datos  # import absoluto al paquete
+from webapp.main import cargar_datos, verificar_codigo, ultimas_cargas  # import absoluto al paquete
 
 web_bp = Blueprint('web', __name__)
 
@@ -19,6 +19,10 @@ def index():
             flash('Ingrese un código válido', 'error')
             return redirect(url_for('web.index'))
 
+        if verificar_codigo(codigo_raw):
+            flash('El codigo ingresado ya fue procesado', 'error')
+            return redirect(url_for('web.index'))
+
         try:
             docto, cod_barras_item, bodega, lote, cantidad = parse_barcode(codigo_raw)
             cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad)
@@ -26,9 +30,12 @@ def index():
         except Exception as e:
             flash(f'Error al cargar: {e}', 'error')
 
-        return redirect(url_for('web.index'))
+        # tras procesar POST, usa PRG:
+        return redirect("/")
 
-    return render_template('index.html')
+    # GET: consultar últimas 10
+    last10 = ultimas_cargas(10)
+    return render_template("index.html", last10=last10)
 
 @web_bp.route('/scan', methods=['POST'])
 def scan():
