@@ -1,10 +1,6 @@
-import os, sys
-# añade la raíz: C:\Users\oscaro\Proyecto Banda
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-
+import os
 from flask import Flask
 from webapp.routes.web import web_bp
-import os
 
 def create_app():
     app = Flask(__name__)
@@ -12,6 +8,8 @@ def create_app():
     app.register_blueprint(web_bp)
     return app
 
+# Exponer app para Gunicorn/Azure
+app = create_app()
+
 if __name__ == '__main__':
-    app = create_app()
     app.run(debug=True)

@@ -1,5 +1,5 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify
-from main import cargar_datos  # main.py está en la carpeta webapp
+from webapp.main import cargar_datos  # import absoluto al paquete
 
 web_bp = Blueprint('web', __name__)
 
