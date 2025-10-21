@@ -1,7 +1,7 @@
 from flask import Flask, render_template, request, redirect, url_for, flash
 import os
 #from webapp.routes.web import web_bp
-from main import crear_codigo, ultimas_cargas
+from webapp.main import crear_codigo, ultimas_cargas
 
 def create_app():
     app = Flask(__name__)
