@@ -7,8 +7,12 @@ import pandas as pd
 from sqlalchemy import create_engine, text
 from dotenv import load_dotenv
 import urllib
-import os
-import datetime
+import os, datetime
+from flask import current_app, flash
+from reportlab.pdfgen import canvas
+from reportlab.lib.units import cm, mm
+from reportlab.graphics.barcode import createBarcodeDrawing
+from reportlab.graphics import renderPDF
 
 load_dotenv()
 
@@ -41,7 +45,6 @@ def cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad):
     try:
        with engine.begin() as conn:  
         payload = {
-            #Documento
             "Documentos": [
                 {
                 "f350_id_tipo_docto": "EPT",
@@ -50,7 +53,6 @@ def cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad):
                 "f350_notas": "Sistema Automatizado",
                 }
             ],
-            #Movimiento
             "Movimientos": [
                 {
                 "f470_id_tipo_docto": "EPT",
@@ -150,27 +152,29 @@ def crear_codigo(docto, cantidad_caja, num_cajas):
     try:
         with engine.begin() as conn:
             query = text("""
-                SELECT cod_barras, bodega, lote
+                SELECT cod_barras, bodega, lote, marca
                 FROM op_numeros
                 WHERE docto = :docto AND CAST(tipo_inv AS VARCHAR(50)) = :tipo_inv
             """)
             df = pd.read_sql(query, conn, params={"docto": int(docto), "tipo_inv": "IN1430K.ex"})
 
             if df.empty:
-                flash(f"No se encontraron datos para docto {docto}", "error")
+                flash("No se encontraron datos para el documento.", "warning")
                 return None
 
             cod_barras = str(df.loc[0, 'cod_barras']).strip()
             # Asegurar tipo numérico antes de mapear
             try:
-                bodega_num = int(df.loc[0, 'bodega'])
+                cod_barras = str(int(cod_barras))
             except Exception:
-                bodega_num = df.loc[0, 'bodega']
+                cod_barras = cod_barras.strip()
             lote = str(df.loc[0, 'lote']).strip()
+            marca = str(df.loc[0, 'marca']).strip()
+            bodega_code = str(df.loc[0, 'bodega']).strip()
 
-            if bodega_num == 19:
+            if bodega_code == "19":
                 bodega_code = "018"
-            elif bodega_num == 2:
+            elif bodega_code == "2":
                 bodega_code = "020"
             else:
                 bodega_code = "020"
@@ -180,8 +184,62 @@ def crear_codigo(docto, cantidad_caja, num_cajas):
             aleatorio = str(np.random.randint(1000, 9999))
 
             codigo_raw = f"{docto} {cod_barras} {bodega_code} {lote} {cantidad} {aleatorio}"
+            
+            crear_rotulo(docto, marca, bodega_code, lote, cantidad, codigo_raw)
+
             return codigo_raw
 
     except Exception as e:
         flash(f"Error al crear código: {e}", "error")
+        return None
+    
+def crear_rotulo(docto, marca, bodega, lote, cantidad, codigo_raw):
+    try:
+        out_dir = os.path.join(current_app.static_folder, "rotulos")
+        os.makedirs(out_dir, exist_ok=True)
+
+        filename = f"rotulo_{docto}_{lote}_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
+        out_path = os.path.join(out_dir, filename)
+
+        width, height = 10 * cm, 10 * cm
+        c = canvas.Canvas(out_path, pagesize=(width, height))
+
+        margin, y, line_gap = 0.7 * cm, (10 * cm) - 0.7 * cm, 0.9 * cm
+        c.setFont("Helvetica-Bold", 14)
+        for linea in [
+            f"Docto: {docto}",
+            f"Marca: {marca}",
+            f"Bodega: {bodega}",
+            f"Lote: {lote}",
+            f"Cantidad: {cantidad}",
+        ]:
+            c.drawString(margin, y, str(linea))
+            y -= line_gap
+
+        barcode_max_width = width - 2 * margin
+        barcode_max_height = 45 * mm
+        barcode_y = max(margin + 10 * mm, y - 4 * mm)
+
+        bcode = createBarcodeDrawing('Code128', value=str(codigo_raw), barHeight=barcode_max_height, humanReadable=False)
+        scale = 1.0
+        if bcode.width > barcode_max_width:
+            scale = barcode_max_width / float(bcode.width)
+            bcode.scale(scale, 1.0)
+        x = (width - (bcode.width * scale)) / 2.0
+        renderPDF.draw(bcode, c, x, barcode_y)
+
+        c.setFont("Helvetica", 10)
+        c.drawCentredString(width / 2.0, barcode_y - 10, str(codigo_raw))
+
+        c.showPage()
+        c.save()
+
+        if not os.path.exists(out_path):
+            flash("No se encontró el archivo del rótulo.", "error")
+            return None
+
+        print(f"[rotulo] generado: {out_path}")
+        return filename
+    except Exception as e:
+        flash(f"Error al generar el rótulo: {e}", "error")
         return None

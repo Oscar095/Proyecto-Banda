@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <title>Crear Códigos</title>
+  <title>Crear Códigos de Barras</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <style>
     :root { --sidebar-w: 220px; }
@@ -23,14 +23,15 @@
     .row { display:grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
     label { display:block; margin-top: 8px; margin-bottom: 6px; }
     .actions { display:flex; gap:8px; align-items:center; }
+    .embed-wrapper { border: 1px solid #ddd; padding: 8px; border-radius: 6px; }
   </style>
 </head>
 <body>
   <aside class="sidebar">
     <h2>Menú</h2>
     <nav class="nav">
-      <a href="{{ url_for('leer_codigos') }}">Leer códigos</a>
-      <a href="{{ url_for('crear_codigos') }}" class="active">Crear códigos</a>
+      <a href="{{ url_for('leer_codigos') }}">Leer códigos - Entregas de Producción</a>
+      <a href="{{ url_for('crear_codigos') }}" class="active">Crear Codigos de Barras</a>
     </nav>
   </aside>
 
@@ -52,19 +53,19 @@
       <form method="POST" action="{{ url_for('crear_codigos') }}">
         <div class="row">
           <div>
-            <label for="docto">Docto</label>
+            <label for="docto">Numero OP</label>
             <input id="docto" name="docto" type="number" min="1" required />
           </div>
           <div>
-            <label for="cantidad_caja">Cantidad por caja</label>
+            <label for="cantidad_caja">Cantidad por caja - Unidades</label>
             <input id="cantidad_caja" name="cantidad_caja" type="number" min="1" required />
           </div>
           <div>
-            <label for="num_cajas">Número de cajas</label>
+            <label for="num_cajas">Número de cajas por Estiba</label>
             <input id="num_cajas" name="num_cajas" type="number" min="1" required />
           </div>
         </div>
-        <button type="submit">Generar</button>
+        <button type="submit">Generar Codigo de Barras</button>
       </form>
 
       {% if generado %}
@@ -84,6 +85,29 @@
               alert('No se pudo copiar');
             });
           }
+        </script>
+      {% endif %}
+
+      {% if pdf_url %}
+        <hr />
+        <div id="rotulo-section">
+          <h3>Rótulo generado</h3>
+          <div class="embed-wrapper" style="border:1px solid #ddd; padding:8px; border-radius:6px;">
+            <iframe src="{{ pdf_url }}" width="100%" height="520" style="border:0;"></iframe>
+          </div>
+          <div style="margin-top:10px;">
+            <button id="btnImprimir" type="button" class="btn btn-primary">Imprimir</button>
+            <a href="{{ pdf_url }}" target="_blank" class="btn btn-secondary" rel="noopener">Abrir en nueva pestaña</a>
+          </div>
+        </div>
+
+        <script>
+        document.getElementById('btnImprimir')?.addEventListener('click', function () {
+          const w = window.open('{{ pdf_url }}', '_blank', 'noopener');
+          if (!w) return;
+          const tryPrint = () => { try { w.print(); } catch (e) {} };
+          if ('onload' in w) { w.onload = tryPrint; } else { setTimeout(tryPrint, 700); }
+        });
         </script>
       {% endif %}
     </div>

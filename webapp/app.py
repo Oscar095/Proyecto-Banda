@@ -1,11 +1,11 @@
 from flask import Flask, render_template, request, redirect, url_for, flash
 import os
-#from webapp.routes.web import web_bp
-from webapp.main import crear_codigo, ultimas_cargas
+from .routes.web import bp as web_bp
+from main import crear_codigo, ultimas_cargas
 
 def create_app():
-    app = Flask(__name__)
-    app.secret_key = os.getenv('FLASK_SECRET_KEY', 'dev-secret')
+    app = Flask(__name__, static_folder="static", template_folder="templates")
+    app.secret_key = os.getenv('SECRET_KEY', 'dev-secret')
     #app.register_blueprint(web_bp)
 
     @app.route("/", methods=["GET", "POST"])
@@ -43,6 +43,9 @@ def create_app():
                     flash(f"Error al generar: {e}", "error")
 
         return render_template("crear.html", generado=generado)
+
+    # Registra el blueprint en la raíz (sin url_prefix)
+    app.register_blueprint(web_bp)
 
     return app
 
