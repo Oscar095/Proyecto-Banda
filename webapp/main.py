@@ -145,3 +145,43 @@ def ultimas_cargas(limit: int = 10):
     except Exception as e:
         flash(f"Error al cargar últimas filas: {e}", "error")
         return []    
+
+def crear_codigo(docto, cantidad_caja, num_cajas):
+    try:
+        with engine.begin() as conn:
+            query = text("""
+                SELECT cod_barras, bodega, lote
+                FROM op_numeros
+                WHERE docto = :docto AND CAST(tipo_inv AS VARCHAR(50)) = :tipo_inv
+            """)
+            df = pd.read_sql(query, conn, params={"docto": int(docto), "tipo_inv": "IN1430K.ex"})
+
+            if df.empty:
+                flash(f"No se encontraron datos para docto {docto}", "error")
+                return None
+
+            cod_barras = str(df.loc[0, 'cod_barras']).strip()
+            # Asegurar tipo numérico antes de mapear
+            try:
+                bodega_num = int(df.loc[0, 'bodega'])
+            except Exception:
+                bodega_num = df.loc[0, 'bodega']
+            lote = str(df.loc[0, 'lote']).strip()
+
+            if bodega_num == 19:
+                bodega_code = "018"
+            elif bodega_num == 2:
+                bodega_code = "020"
+            else:
+                bodega_code = "020"
+
+            cantidad = int(cantidad_caja) * int(num_cajas)
+
+            aleatorio = str(np.random.randint(1000, 9999))
+
+            codigo_raw = f"{docto} {cod_barras} {bodega_code} {lote} {cantidad} {aleatorio}"
+            return codigo_raw
+
+    except Exception as e:
+        flash(f"Error al crear código: {e}", "error")
+        return None

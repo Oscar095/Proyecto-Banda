@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Crear Códigos</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { --sidebar-w: 220px; }
+    body { font-family: system-ui, Arial, sans-serif; margin: 0; display: flex; min-height: 100vh; }
+    .sidebar { width: var(--sidebar-w); background: #1f2937; color: #fff; padding: 16px; }
+    .sidebar h2 { font-size: 1.1rem; margin: 0 0 12px 0; }
+    .nav a { display:block; color:#fff; text-decoration:none; padding:8px 10px; border-radius:6px; margin-bottom:6px; }
+    .nav a.active { background:#374151; }
+    .nav a:hover { background:#4b5563; }
+    .main { flex:1; padding: 24px; }
+    .wrap { max-width: 720px; }
+    input[type="text"], input[type="number"], textarea { width: 100%; padding: 12px; font-size: 1.05rem; }
+    button { margin-top: 12px; padding: 10px 16px; font-size: 1rem; cursor:pointer; }
+    .flashes { list-style:none; padding:0; }
+    .flashes li { margin: 10px 0; padding: 10px; border-radius: 6px; }
+    .ok { background: #e6ffed; border: 1px solid #57d681; }
+    .error { background: #ffecec; border: 1px solid #ff7a7a; }
+    .row { display:grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    label { display:block; margin-top: 8px; margin-bottom: 6px; }
+    .actions { display:flex; gap:8px; align-items:center; }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <h2>Menú</h2>
+    <nav class="nav">
+      <a href="{{ url_for('leer_codigos') }}">Leer códigos</a>
+      <a href="{{ url_for('crear_codigos') }}" class="active">Crear códigos</a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <div class="wrap">
+      <h1>Crear Código de Barras</h1>
+      <p>Complete los datos para generar el código.</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <ul class="flashes">
+            {% for category, message in messages %}
+              <li class="{{ category }}">{{ message }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST" action="{{ url_for('crear_codigos') }}">
+        <div class="row">
+          <div>
+            <label for="docto">Docto</label>
+            <input id="docto" name="docto" type="number" min="1" required />
+          </div>
+          <div>
+            <label for="cantidad_caja">Cantidad por caja</label>
+            <input id="cantidad_caja" name="cantidad_caja" type="number" min="1" required />
+          </div>
+          <div>
+            <label for="num_cajas">Número de cajas</label>
+            <input id="num_cajas" name="num_cajas" type="number" min="1" required />
+          </div>
+        </div>
+        <button type="submit">Generar</button>
+      </form>
+
+      {% if generado %}
+        <h2>Resultado</h2>
+        <label for="resultado">Código generado</label>
+        <textarea id="resultado" rows="3" readonly>{{ generado }}</textarea>
+        <div class="actions">
+          <button type="button" onclick="copiar()">Copiar</button>
+        </div>
+        <script>
+          function copiar() {
+            const t = document.getElementById('resultado');
+            t.select();
+            navigator.clipboard.writeText(t.value).then(() => {
+              alert('Copiado al portapapeles');
+            }).catch(() => {
+              alert('No se pudo copiar');
+            });
+          }
+        </script>
+      {% endif %}
+    </div>
+  </main>
+</body>
+</html>
