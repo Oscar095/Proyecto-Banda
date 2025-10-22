@@ -30,8 +30,8 @@
   <aside class="sidebar">
     <h2>Menú</h2>
     <nav class="nav">
-      <a href="{{ url_for('leer_codigos') }}">Leer códigos - Entregas de Producción</a>
-      <a href="{{ url_for('crear_codigos') }}" class="active">Crear Codigos de Barras</a>
+      <a href="{{ url_for('web.index') }}">Leer códigos - Entregas de Producción</a>
+      <a href="{{ url_for('web.crear') }}" class="active">Crear Códigos de Barras</a>
     </nav>
   </aside>
 
@@ -50,22 +50,23 @@
         {% endif %}
       {% endwith %}
 
-      <form method="POST" action="{{ url_for('crear_codigos') }}">
+      <form method="POST" action="{{ url_for('web.crear') }}">
         <div class="row">
           <div>
             <label for="docto">Numero OP</label>
-            <input id="docto" name="docto" type="number" min="1" required />
+            <input id="docto" name="docto" type="number" min="1" required value="{{ form.get('docto','') if form is defined else '' }}" />
           </div>
           <div>
-            <label for="cantidad_caja">Cantidad por caja - Unidades</label>
-            <input id="cantidad_caja" name="cantidad_caja" type="number" min="1" required />
+            <label for="cantidad_caja">Cantidad por caja</label>
+            <input id="cantidad_caja" name="cantidad_caja" type="number" min="1" required value="{{ form.get('cantidad_caja','') if form is defined else '' }}" />
           </div>
           <div>
-            <label for="num_cajas">Número de cajas por Estiba</label>
-            <input id="num_cajas" name="num_cajas" type="number" min="1" required />
+            <label for="num_cajas">Número de cajas</label>
+            <input id="num_cajas" name="num_cajas" type="number" min="1" required value="{{ form.get('num_cajas','') if form is defined else '' }}" />
           </div>
         </div>
-        <button type="submit">Generar Codigo de Barras</button>
+
+        <button type="submit">Generar Código de Barras</button>
       </form>
 
       {% if generado %}
@@ -102,13 +103,15 @@
         </div>
 
         <script>
-        document.getElementById('btnImprimir')?.addEventListener('click', function () {
-          const w = window.open('{{ pdf_url }}', '_blank', 'noopener');
-          if (!w) return;
-          const tryPrint = () => { try { w.print(); } catch (e) {} };
-          if ('onload' in w) { w.onload = tryPrint; } else { setTimeout(tryPrint, 700); }
-        });
+          document.getElementById('btnImprimir')?.addEventListener('click', function () {
+            const w = window.open('{{ pdf_url }}', '_blank', 'noopener');
+            if (!w) return;
+            const tryPrint = () => { try { w.print(); } catch (e) {} };
+            if ('onload' in w) { w.onload = tryPrint; } else { setTimeout(tryPrint, 700); }
+          });
         </script>
+      {% else %}
+        <p style="color:#888">No hay PDF para mostrar (pdf_url no definido).</p>
       {% endif %}
     </div>
   </main>

@@ -160,10 +160,9 @@ def crear_codigo(docto, cantidad_caja, num_cajas):
 
             if df.empty:
                 flash("No se encontraron datos para el documento.", "warning")
-                return None
+                return None, None
 
             cod_barras = str(df.loc[0, 'cod_barras']).strip()
-            # Asegurar tipo numérico antes de mapear
             try:
                 cod_barras = str(int(cod_barras))
             except Exception:
@@ -185,13 +184,13 @@ def crear_codigo(docto, cantidad_caja, num_cajas):
 
             codigo_raw = f"{docto} {cod_barras} {bodega_code} {lote} {cantidad} {aleatorio}"
             
-            crear_rotulo(docto, marca, bodega_code, lote, cantidad, codigo_raw)
+            filename = crear_rotulo(docto, marca, bodega_code, lote, cantidad, codigo_raw)
 
-            return codigo_raw
+            return codigo_raw, filename
 
     except Exception as e:
         flash(f"Error al crear código: {e}", "error")
-        return None
+        return None, None
     
 def crear_rotulo(docto, marca, bodega, lote, cantidad, codigo_raw):
     try:
@@ -201,35 +200,53 @@ def crear_rotulo(docto, marca, bodega, lote, cantidad, codigo_raw):
         filename = f"rotulo_{docto}_{lote}_{datetime.datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
         out_path = os.path.join(out_dir, filename)
 
-        width, height = 10 * cm, 10 * cm
+        width, height = 10 * cm, 8 * cm
         c = canvas.Canvas(out_path, pagesize=(width, height))
 
-        margin, y, line_gap = 0.7 * cm, (10 * cm) - 0.7 * cm, 0.9 * cm
-        c.setFont("Helvetica-Bold", 14)
+        # helper para miles con punto
+        def _fmt_miles(n):
+            try:
+                return f"{int(n):,}".replace(",", ".")
+            except Exception:
+                return str(n)
+
+        margin, y, line_gap = 0.5 * cm, (8 * cm) - 0.7 * cm, 0.9 * cm
+        c.setFont("Helvetica-Bold", 12)
         for linea in [
             f"Docto: {docto}",
             f"Marca: {marca}",
             f"Bodega: {bodega}",
             f"Lote: {lote}",
-            f"Cantidad: {cantidad}",
+            f"Cantidad: {_fmt_miles(cantidad)}",  # <- con separador de miles
         ]:
             c.drawString(margin, y, str(linea))
             y -= line_gap
 
+        # y quedó una línea por debajo; recupera la última línea dibujada
+        last_text_y = y + line_gap
+
         barcode_max_width = width - 2 * margin
-        barcode_max_height = 45 * mm
-        barcode_y = max(margin + 10 * mm, y - 4 * mm)
+        barcode_max_height = 25 * mm  # puedes bajar a 35*mm si lo quieres más pequeño
+        gap_text_barcode = 10 * mm     # separación mínima entre texto y barcode
+        bottom_min_for_label = margin + 2 * mm  # margen inferior extra por la leyenda
 
         bcode = createBarcodeDrawing('Code128', value=str(codigo_raw), barHeight=barcode_max_height, humanReadable=False)
         scale = 1.0
         if bcode.width > barcode_max_width:
             scale = barcode_max_width / float(bcode.width)
             bcode.scale(scale, 1.0)
+
+        # Posicionar el código: por debajo del texto, respetando márgenes
+        barcode_y = max(
+            bottom_min_for_label,
+            last_text_y - gap_text_barcode - barcode_max_height
+        )
         x = (width - (bcode.width * scale)) / 2.0
         renderPDF.draw(bcode, c, x, barcode_y)
 
-        c.setFont("Helvetica", 10)
-        c.drawCentredString(width / 2.0, barcode_y - 10, str(codigo_raw))
+        c.setFont("Helvetica", 8)
+        # leyenda bajo el código; 8 pt ~ 2.8 mm
+        c.drawCentredString(width / 2.0, barcode_y - 8, str(codigo_raw))
 
         c.showPage()
         c.save()
