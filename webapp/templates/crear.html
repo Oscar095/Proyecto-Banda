@@ -65,7 +65,6 @@
       {% endwith %}
 
       <form method="POST" action="{{ url_for('web.crear') }}">
-        <div class="row">
           <div>
             <label for="docto">Numero OP</label>
             <input id="docto" name="docto" type="number" min="1" required value="{{ form.get('docto','') if form is defined else '' }}" />
@@ -78,8 +77,6 @@
             <label for="num_cajas">Número de cajas</label>
             <input id="num_cajas" name="num_cajas" type="number" min="1" required value="{{ form.get('num_cajas','') if form is defined else '' }}" />
           </div>
-        </div>
-
         <button type="submit">Generar Código de Barras</button>
       </form>
 
