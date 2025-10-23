@@ -78,6 +78,8 @@
           <thead>
             <tr>
               <th>Código RAW</th>
+              <th>Item</th>
+              <th>Cantidad</th>
               <th>Código Barras</th>
               <th>Fecha</th>
               <th>Documento</th>
@@ -89,6 +91,8 @@
             {% for r in last10 %}
               <tr>
                 <td>{{ r.codigo_raw }}</td>
+                <td>{{ r.item }}</td>
+                <td>{{ r.Cantidad }}</td>
                 <td>{{ r.codigo_barras }}</td>
                 <td>{{ r.fecha }}</td>
                 <td>{{ r.documento }}</td>

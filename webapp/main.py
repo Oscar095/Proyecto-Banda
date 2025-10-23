@@ -126,7 +126,7 @@ def verificar_codigo(codigo_raw) -> bool:
                 {"codigo_raw": codigo_raw}
             )
             count = result.scalar()
-            return count is not None
+            return count > 0
     except Exception as e:
         flash(f"Error al verificar código: {e}")
         return False
@@ -137,8 +137,19 @@ def ultimas_cargas(limit: int = 10):
         limit = int(limit)
         sql = f"""
             SELECT TOP {limit}
-                codigo_raw, codigo_barras, fecha, documento, estado, codigo_error
+                codigo_raw, 
+                ops.item,
+                FORMAT(TRY_CONVERT(int, LEFT(RIGHT(codigo_raw, 9), 4)), 'N0', 'es-ES') AS Cantidad,
+                ops.marca, ops.tipo_inv,
+                codigo_barras, fecha, documento,
+                case estado 
+                    when 1 then 'PROCESADO'
+                    when 2 then 'ERROR'
+                end as estado, 
+                codigo_error
             FROM cargas_pt
+            LEFT JOIN op_numeros ops on cargas_pt.documento = ops.docto
+            WHERE CONVERT(VARCHAR(50), ops.tipo_inv) =  'IN1430K.ex'
             ORDER BY fecha DESC
         """
         with engine.begin() as conn:
