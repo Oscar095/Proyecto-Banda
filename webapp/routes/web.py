@@ -1,5 +1,6 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, send_from_directory, current_app, abort
-from ..main import cargar_datos, verificar_codigo, ultimas_cargas, crear_rotulo, crear_codigo
+# Cambia el import para evitar colisión de nombres con la vista
+from ..main import cargar_datos, cargar_op_desde_siesa, verificar_codigo, ultimas_cargas, crear_rotulo, crear_codigo
 import os
 import datetime
 import time
@@ -105,3 +106,62 @@ def rotulo_pdf(filename):
     resp.headers["Pragma"] = "no-cache"
     resp.headers["Expires"] = "0"
     return resp
+
+@web_bp.route('/cargar_directo', methods=["GET", "POST"])
+def cargar_directo():
+    # GET: renderiza la página
+    if request.method == "GET":
+        return render_template("cargar_directo.html", form={})
+
+    # POST: admite JSON o formulario
+    code_siesa = ""
+    num_cajas = ""
+
+    payload = request.get_json(silent=True) if request.is_json else None
+    if payload is not None:
+        code_siesa = str(payload.get("code_siesa", "")).strip()
+        num_cajas = str(payload.get("num_cajas", "")).strip()
+    else:
+        code_siesa = request.form.get("code_siesa", "").strip()
+        num_cajas = request.form.get("num_cajas", "").strip()
+
+    if not code_siesa:
+        if request.is_json:
+            return jsonify({'success': False, 'message': 'No code_siesa provided'}), 400
+        flash('Debe ingresar el Código Siesa', 'error')
+        return redirect(url_for('web.cargar_directo'))
+
+    try:
+        # Usa el alias para evitar llamar recursivamente a la vista
+        op_numero, op_cantidad = cargar_op_desde_siesa(code_siesa)
+
+        # crear_codigo devuelve (codigo_raw, fname)
+        codigo_raw, fname = crear_codigo(op_numero, op_cantidad, num_cajas)
+        if not codigo_raw:
+            msg = 'Ingrese un código válido'
+            if request.is_json:
+                return jsonify({'success': False, 'message': msg}), 400
+            flash(msg, 'error')
+            return redirect(url_for('web.cargar_directo'))
+
+        if verificar_codigo(codigo_raw):
+            msg = 'El codigo ingresado ya fue procesado'
+            if request.is_json:
+                return jsonify({'success': False, 'message': msg}), 409
+            flash(msg, 'error')
+            return redirect(url_for('web.cargar_directo'))
+
+        docto, cod_barras_item, bodega, lote, cantidad = parse_barcode(codigo_raw)
+        cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad)
+
+        if request.is_json:
+            return jsonify({'success': True, 'op_numero': op_numero, 'op_cantidad': op_cantidad, 'codigo_raw': codigo_raw}), 200
+
+        flash('Carga enviada correctamente.', 'success')
+        return redirect(url_for('web.cargar_directo'))
+
+    except Exception as e:
+        if request.is_json:
+            return jsonify({'success': False, 'message': str(e)}), 400
+        flash(f'Error al cargar: {e}', 'error')
+        return redirect(url_for('web.cargar_directo'))

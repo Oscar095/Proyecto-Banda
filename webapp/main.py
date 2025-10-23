@@ -271,3 +271,8 @@ def crear_rotulo(docto, marca, bodega, lote, cantidad, codigo_raw):
     except Exception as e:
         flash(f"Error al generar el rótulo: {e}", "error")
         return None
+    
+def cargar_op_desde_siesa(code_siesa):
+    op_numero = code_siesa[:15][-5:].strip()
+    op_cantidad = code_siesa[-8:][:4].strip()
+    return op_numero, op_cantidad

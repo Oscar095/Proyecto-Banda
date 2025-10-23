@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Cargar Códigos de Barras</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Favicon -->
+  <link rel="icon" type="image/jpeg" href="https://datalakekos.blob.core.windows.net/imagenes/LogoKos.jpeg" />
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+    /* Header claro con texto negro */
+    .header { width: 100%; background: #ffffff; color: #111827; position: sticky; top: 0; z-index: 10; border-bottom: 1px solid #e5e7eb; }
+    .header .bar { max-width: 1100px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+    .nav { display: flex; flex-wrap: wrap; gap: 6px; }
+    .nav a { display: inline-block; color: #111827; text-decoration: none; padding: 8px 10px; border-radius: 6px; }
+    .nav a.active { background: #e5e7eb; }
+    .nav a:hover { background:#f3f4f6; }
+
+    /* Logo en header más grande */
+    .brand { display: flex; align-items: center; margin-right: 8px; }
+    .logo { height: 60px; width: auto; display: block; border-radius: 4px; }
+
+    .main { flex: 1; padding: 24px; }
+    .wrap { max-width: 720px; margin: 0 auto; }
+
+    input[type="text"], input[type="number"], textarea { width: 100%; padding: 12px; font-size: 1.05rem; }
+    button { margin-top: 12px; padding: 10px 16px; font-size: 1rem; cursor:pointer; }
+    .flashes { list-style:none; padding:0; }
+    .flashes li { margin: 10px 0; padding: 10px; border-radius: 6px; }
+    .ok { background: #e6ffed; border: 1px solid #57d681; }
+    .error { background: #ffecec; border: 1px solid #ff7a7a; }
+    .row { display:grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    label { display:block; margin-top: 8px; margin-bottom: 6px; }
+    .actions { display:flex; gap:8px; align-items:center; }
+    .embed-wrapper { border: 1px solid #ddd; padding: 8px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="bar">
+      <a href="{{ url_for('web.index') }}" class="brand" aria-label="Inicio">
+        <img class="logo" src="https://datalakekos.blob.core.windows.net/imagenes/LogoKos.jpeg" alt="Logo KOS" />
+      </a>
+      <nav class="nav" role="navigation" aria-label="Principal">
+        <a href="{{ url_for('web.index') }}">Leer códigos</a>
+        <a href="{{ url_for('web.crear') }}">Crear códigos</a>
+        <a href="{{ url_for('web.cargar_directo') }}" class="active">Cargar Directo</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="wrap">
+      <h1>Cargar Código Directo</h1>
+      <p>Complete los datos para realizar el cargue.</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <ul class="flashes">
+            {% for category, message in messages %}
+              <li class="{{ category }}">{{ message }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST" action="{{ url_for('web.cargar_directo') }}">
+        <div>
+          <label for="code_siesa">Codigo Siesa</label>
+          <input id="code_siesa" name="code_siesa" type="text" required value="{{ form.get('code_siesa','') if form is defined else '' }}" />
+        </div>
+        <div>
+          <label for="num_cajas">Numero de Cajas</label>
+          <input id="num_cajas" name="num_cajas" type="number" min="1" required value="{{ form.get('num_cajas','') if form is defined else '' }}" />
+        </div>
+        <button type="submit">Generar Cargue</button>
+      </form>
+    </div>
+  </main>
+</body>
+</html>
