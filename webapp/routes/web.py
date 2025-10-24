@@ -7,6 +7,11 @@ import time
 
 web_bp = Blueprint('web', __name__)
 
+# Ruta principal -> cargar_directo
+@web_bp.get('/')
+def home():
+    return redirect(url_for('web.cargar_directo'))
+
 def parse_barcode(barcode: str):
     parts = [p for p in barcode.strip().split() if p]
     if len(parts) < 5:
@@ -15,7 +20,7 @@ def parse_barcode(barcode: str):
     docto, cod_barras_item, bodega, lote, cantidad = parts[:5]
     return docto, cod_barras_item, bodega, lote, cantidad
 
-@web_bp.route('/', methods=['GET', 'POST'])
+@web_bp.route('/index', methods=['GET', 'POST'])
 def index():
     if request.method == 'POST':
         codigo_raw = request.form.get('codigo', '').strip()
@@ -35,7 +40,7 @@ def index():
             flash(f'Error al cargar: {e}', 'error')
 
         # tras procesar POST, usa PRG:
-        return redirect("/")
+        return redirect(url_for('web.index'))
 
     # GET: consultar últimas 10
     last10 = ultimas_cargas(10)
@@ -111,7 +116,8 @@ def rotulo_pdf(filename):
 def cargar_directo():
     # GET: renderiza la página
     if request.method == "GET":
-        return render_template("cargar_directo.html", form={})
+        last10 = ultimas_cargas(10)
+        return render_template("cargar_directo.html", form={}, last10=last10)
 
     # POST: admite JSON o formulario
     code_siesa = ""
@@ -165,3 +171,5 @@ def cargar_directo():
             return jsonify({'success': False, 'message': str(e)}), 400
         flash(f'Error al cargar: {e}', 'error')
         return redirect(url_for('web.cargar_directo'))
+
+

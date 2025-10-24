@@ -92,7 +92,8 @@ def cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad):
 
                 flash(f"Registro del {docto} enviado y actualizado.")
             else:
-
+                data = response.json()
+                error_detalle = data["detalle"][0]["f_detalle"]
                 conn.execute(
                     text("""
                         INSERT INTO cargas_pt (codigo_raw, codigo_barras, fecha, documento, estado, codigo_error)
@@ -104,10 +105,12 @@ def cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad):
                         "fecha": datetime.datetime.now(),
                         "documento": docto,
                         "estado": 1,
-                        "codigo_error" : response.text
+                        "codigo_error" : error_detalle
                     }
+
+                
                 )
-                flash(f"Registro del {docto} no pudo ser cargado Error: {response.text}")
+                flash(f"Registro del {docto} no pudo ser cargado Error: {error_detalle}")
 
         except Exception as e:
             flash(f"Excepción en envío del ID: {e}")

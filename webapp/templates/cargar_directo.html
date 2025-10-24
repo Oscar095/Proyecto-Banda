@@ -10,7 +10,7 @@
     body { font-family: system-ui, Arial, sans-serif; margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
     /* Header claro con texto negro */
     .header { width: 100%; background: #ffffff; color: #111827; position: sticky; top: 0; z-index: 10; border-bottom: 1px solid #e5e7eb; }
-    .header .bar { max-width: 1100px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+    .header .bar { max-width: 800px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
     .nav { display: flex; flex-wrap: wrap; gap: 6px; }
     .nav a { display: inline-block; color: #111827; text-decoration: none; padding: 8px 10px; border-radius: 6px; }
     .nav a.active { background: #e5e7eb; }
@@ -33,6 +33,10 @@
     label { display:block; margin-top: 8px; margin-bottom: 6px; }
     .actions { display:flex; gap:8px; align-items:center; }
     .embed-wrapper { border: 1px solid #ddd; padding: 8px; border-radius: 6px; }
+    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 110%; border-collapse: collapse; margin-top: 16px; }
+    th, td { border: 1px solid #ddd; padding: 8px; font-size: 0.6rem; word-break: break-word; overflow-wrap: anywhere; white-space: normal; }
+    th { background: #f5f5f5; text-align: center; }
   </style>
 </head>
 <body>
@@ -42,8 +46,6 @@
         <img class="logo" src="https://datalakekos.blob.core.windows.net/imagenes/LogoKos.jpeg" alt="Logo KOS" />
       </a>
       <nav class="nav" role="navigation" aria-label="Principal">
-        <a href="{{ url_for('web.index') }}">Leer códigos</a>
-        <a href="{{ url_for('web.crear') }}">Crear códigos</a>
         <a href="{{ url_for('web.cargar_directo') }}" class="active">Cargar Directo</a>
       </nav>
     </div>
@@ -75,6 +77,36 @@
         </div>
         <button type="submit">Generar Cargue</button>
       </form>
+
+      {% if last10 %}
+        <h2>Últimas 10 cargas</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Marca</th>
+              <th>Cantidad</th>
+              <th>Fecha</th>
+              <th>Documento</th>
+              <th>Error</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in last10 %}
+              <tr>
+                <td>{{ r.item }}</td>
+                <td>{{ r.marca }}</td>
+                <td>{{ r.Cantidad }}</td>
+                <td>{{ r.fecha }}</td>
+                <td>{{ r.documento }}</td>
+                <td>{{ r.codigo_error }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p>No hay registros recientes.</p>
+      {% endif %}
     </div>
   </main>
 </body>
