@@ -53,7 +53,7 @@
 
   <main class="main">
     <div class="wrap">
-      <h1>Cargar Código Directo</h1>
+      <h1>Cargar Producto Terminado</h1>
       <p>Complete los datos para realizar el cargue.</p>
 
       {% with messages = get_flashed_messages(with_categories=true) %}
@@ -69,7 +69,7 @@
       <form method="POST" action="{{ url_for('web.cargar_directo') }}">
         <div>
           <label for="code_siesa">Codigo Siesa</label>
-          <input id="code_siesa" name="code_siesa" type="text" required value="{{ form.get('code_siesa','') if form is defined else '' }}" />
+          <input id="code_siesa" name="code_siesa" type="text" required autofocus value="{{ form.get('code_siesa','') if form is defined else '' }}" />
         </div>
         <div>
           <label for="num_cajas">Numero de Cajas</label>
@@ -110,4 +110,11 @@
     </div>
   </main>
 </body>
+<script>
+  // Enfocar siempre el campo "Codigo Siesa" al cargar la página
+  window.addEventListener('DOMContentLoaded', function () {
+    const el = document.getElementById('code_siesa');
+    if (el) { el.focus(); el.select(); }
+  });
+</script>
 </html>
