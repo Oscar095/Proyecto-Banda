@@ -71,52 +71,76 @@ def cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad):
             ]
         }
 
+            # Llamada al API
         try:
-            response = requests.post(API_URL, json=payload, headers=headers)
-
-            if response.status_code == 200:
-                # Marcar registro como enviado
+                response = requests.post(API_URL, json=payload, headers=headers)
+        except Exception as e:
+                # Error de red/solicitud
                 conn.execute(
                     text("""
-                        INSERT INTO cargas_pt (codigo_raw, codigo_barras, fecha, documento, estado)
-                        VALUES (:codigo_raw, :codigo_barras, :fecha, :documento, :estado)
+                        INSERT INTO cargas_pt (codigo_raw, codigo_barras, fecha, documento, estado, codigo_error, cantidad)
+                        VALUES (:codigo_raw, :codigo_barras, :fecha, :documento, :estado, :codigo_error, :cantidad)
                     """),
                     {
-                        "codigo_raw" : codigo_raw,
+                        "codigo_raw": codigo_raw,
                         "codigo_barras": cod_barras_item,
                         "fecha": datetime.datetime.now(),
                         "documento": docto,
-                        "estado": 1
-                    }
+                        "estado": 2,
+                        "codigo_error": f"EXC_POST: {e}",
+                        "cantidad": cantidad
+                    },
                 )
+                return False
 
-                flash(f"Registro del {docto} enviado y actualizado.")
-            else:
-                data = response.json()
-                error_detalle = data["detalle"][0]["f_detalle"]
+        if response.ok:
+                # Éxito
                 conn.execute(
                     text("""
-                        INSERT INTO cargas_pt (codigo_raw, codigo_barras, fecha, documento, estado, codigo_error)
-                        VALUES (:codigo_raw, :codigo_barras, :fecha, :documento, :estado,:codigo_error)
+                        INSERT INTO cargas_pt (codigo_raw, codigo_barras, fecha, documento, estado, cantidad)
+                        VALUES (:codigo_raw, :codigo_barras, :fecha, :documento, :estado, :cantidad)
                     """),
                     {
-                        "codigo_raw" : codigo_raw,
+                        "codigo_raw": codigo_raw,
                         "codigo_barras": cod_barras_item,
                         "fecha": datetime.datetime.now(),
                         "documento": docto,
                         "estado": 1,
-                        "codigo_error" : error_detalle
-                    }
-
-                
+                        "cantidad": cantidad
+                    },
                 )
-                flash(f"Registro del {docto} no pudo ser cargado Error: {error_detalle}")
+                return True
+        else:
+                # Error de API
+                try:
+                    data = response.json()
+                    error_detalle = (
+                        data.get("detalle", [{}])[0].get("f_detalle") or response.text
+                    )
+                except Exception:
+                    error_detalle = response.text
 
-        except Exception as e:
-            flash(f"Excepción en envío del ID: {e}")
-        
+                conn.execute(
+                    text("""
+                        INSERT INTO cargas_pt (codigo_raw, codigo_barras, fecha, documento, estado, codigo_error, cantidad)
+                        VALUES (:codigo_raw, :codigo_barras, :fecha, :documento, :estado, :codigo_error, :cantidad)
+                    """),
+                    {
+                        "codigo_raw": codigo_raw,
+                        "codigo_barras": cod_barras_item,
+                        "fecha": datetime.datetime.now(),
+                        "documento": docto,
+                        "estado": 2,
+                        "codigo_error": error_detalle,
+                        "cantidad": cantidad
+                    },
+                )
+                return False
+
     except Exception as e:
-        flash(f"Error : {e}")
+        # Error general
+        # Opcional: loggear e
+        return False
 
 def verificar_codigo(codigo_raw) -> bool:
     try:
@@ -131,7 +155,7 @@ def verificar_codigo(codigo_raw) -> bool:
             count = result.scalar()
             return count > 0
     except Exception as e:
-        flash(f"Error al verificar código: {e}")
+        flash(f"Error al verificar código, el codigo no existe", "error")
         return False
     
 def ultimas_cargas(limit: int = 10):
@@ -142,7 +166,7 @@ def ultimas_cargas(limit: int = 10):
             SELECT TOP {limit}
                 codigo_raw, 
                 ops.item,
-                FORMAT(TRY_CONVERT(int, LEFT(RIGHT(codigo_raw, 9), 4)), 'N0', 'es-ES') AS Cantidad,
+                cargas_pt.cantidad,
                 ops.marca, ops.tipo_inv,
                 codigo_barras, fecha, documento,
                 case estado 
@@ -198,9 +222,9 @@ def crear_codigo(docto, cantidad_caja, num_cajas):
 
             codigo_raw = f"{docto} {cod_barras} {bodega_code} {lote} {cantidad} {aleatorio}"
             
-            filename = crear_rotulo(docto, marca, bodega_code, lote, cantidad, codigo_raw)
+            #filename = crear_rotulo(docto, marca, bodega_code, lote, cantidad, codigo_raw)
 
-            return codigo_raw, filename
+            return codigo_raw
 
     except Exception as e:
         flash(f"Error al crear código: {e}", "error")

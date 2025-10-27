@@ -33,10 +33,13 @@
     label { display:block; margin-top: 8px; margin-bottom: 6px; }
     .actions { display:flex; gap:8px; align-items:center; }
     .embed-wrapper { border: 1px solid #ddd; padding: 8px; border-radius: 6px; }
-    .table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    table { width: 110%; border-collapse: collapse; margin-top: 16px; }
-    th, td { border: 1px solid #ddd; padding: 8px; font-size: 0.6rem; word-break: break-word; overflow-wrap: anywhere; white-space: normal; }
+    .table-wrap { width: max-content; overflow-x: scroll; -webkit-overflow-scrolling: touch; }
+    table { width: 110%; border-collapse: collapse; margin-top: 8px; }
+    th, td { border: 1px solid #ddd; padding: 8px; font-size: 0.8rem; word-break: break-word; overflow-wrap: anywhere; white-space: normal; }
     th { background: #f5f5f5; text-align: center; }
+
+    /* Ancho fijo para la columna Error */
+    .col-error { width: 250px; max-width: 250px; }
   </style>
 </head>
 <body>
@@ -84,23 +87,20 @@
           <thead>
             <tr>
               <th>Item</th>
-              <th>Marca</th>
               <th>Cantidad</th>
               <th>Fecha</th>
               <th>Documento</th>
-              <th>Error</th>
+              <th class="col-error">Error</th>
             </tr>
           </thead>
           <tbody>
-            {% set cajas = (form.get('num_cajas', 1) | int) if form is defined and form.get('num_cajas') else 1 %}
             {% for r in last10 %}
               <tr>
-                <td>{{ r.item }}</td>
-                <td>{{ r.marca }}</td>
-                <td>{{ (r.Cantidad | int) * cajas }}</td>
-                <td>{{ r.fecha }}</td>
+                <td>{{ r.item }}   {{ r.marca }} </td>
+                <td>{{ r.cantidad }}</td>
+                <td>{{ r.fecha.strftime('%m-%d') if r.fecha else '' }}</td>
                 <td>{{ r.documento }}</td>
-                <td>{{ r.codigo_error }}</td>
+                <td class="col-error">{{ r.codigo_error }}</td>
               </tr>
             {% endfor %}
           </tbody>

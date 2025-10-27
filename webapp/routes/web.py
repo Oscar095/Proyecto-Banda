@@ -34,10 +34,13 @@ def index():
 
         try:
             docto, cod_barras_item, bodega, lote, cantidad = parse_barcode(codigo_raw)
-            cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad)
-            flash('Carga enviada correctamente.', 'success')
+            result = cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad)
+            if result is False:
+                flash('No se pudo enviar la carga.', 'error')
+            else:
+                flash('Carga enviada correctamente.', 'success')
         except Exception as e:
-            flash(f'Error al cargar: {e}', 'error')
+            flash(f'Error al cargar, el codigo no tiene los campos requeridos', 'error')
 
         # tras procesar POST, usa PRG:
         return redirect(url_for('web.index'))
@@ -142,7 +145,7 @@ def cargar_directo():
         op_numero, op_cantidad = cargar_op_desde_siesa(code_siesa)
 
         # crear_codigo devuelve (codigo_raw, fname)
-        codigo_raw, fname = crear_codigo(op_numero, op_cantidad, num_cajas)
+        codigo_raw = crear_codigo(op_numero, op_cantidad, num_cajas)
         if not codigo_raw:
             msg = 'Ingrese un código válido'
             if request.is_json:
@@ -158,12 +161,12 @@ def cargar_directo():
             return redirect(url_for('web.cargar_directo'))
 
         docto, cod_barras_item, bodega, lote, cantidad = parse_barcode(codigo_raw)
-        cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad)
-
-        if request.is_json:
-            return jsonify({'success': True, 'op_numero': op_numero, 'op_cantidad': op_cantidad, 'codigo_raw': codigo_raw}), 200
-
-        flash('Carga enviada correctamente.', 'success')
+        result = cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad)
+        if result is False:
+            flash('No se pudo enviar la carga.', 'error')
+        else:
+            flash('Carga enviada correctamente.', 'success')
+    
         return redirect(url_for('web.cargar_directo'))
 
     except Exception as e:
@@ -171,5 +174,3 @@ def cargar_directo():
             return jsonify({'success': False, 'message': str(e)}), 400
         flash(f'Error al cargar: {e}', 'error')
         return redirect(url_for('web.cargar_directo'))
-
-
