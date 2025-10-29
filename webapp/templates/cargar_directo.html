@@ -40,6 +40,39 @@
 
     /* Ancho fijo para la columna Error */
     .col-error { width: 250px; max-width: 250px; }
+
+    /* === Overlay de carga === */
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.85);
+      display: none;           /* se muestra al enviar */
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+    .loading-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      padding: 14px 18px;
+      border-radius: 10px;
+      color: #111827;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+      font-size: 1.05rem;
+      font-weight: 500;
+    }
+    .spinner {
+      width: 22px;
+      height: 22px;
+      border: 3px solid #e5e7eb;
+      border-top-color: #111827;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
@@ -110,12 +143,60 @@
       {% endif %}
     </div>
   </main>
+
+  <!-- Overlay de carga (oculto por defecto) -->
+  <div id="loading" class="loading-overlay" aria-live="polite" aria-busy="true">
+    <div class="loading-card">
+      <div class="spinner" aria-hidden="true"></div>
+      <span>Generando Cargue....</span>
+    </div>
+  </div>
 </body>
 <script>
   // Enfocar siempre el campo "Codigo Siesa" al cargar la página
   window.addEventListener('DOMContentLoaded', function () {
-    const el = document.getElementById('code_siesa');
-    if (el) { el.focus(); el.select(); }
+    const codeInput = document.getElementById('code_siesa');
+    const cajasInput = document.getElementById('num_cajas');
+    if (codeInput) { codeInput.focus(); codeInput.select(); }
+
+    // Mover el cursor a "Numero de Cajas" cuando el lector finaliza
+    if (codeInput && cajasInput) {
+      // 1) Si el lector envía Enter (muy común), evita submit y pasa al siguiente campo
+      codeInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          cajasInput.focus();
+          cajasInput.select();
+        }
+      });
+
+      // 2) Heurística: si hay una ráfaga de caracteres y se detiene, enfoca el siguiente
+      let scanTimer;
+      const SCAN_IDLE_MS = 250; // 200–400ms suele funcionar bien
+      codeInput.addEventListener('input', function () {
+        clearTimeout(scanTimer);
+        scanTimer = setTimeout(function () {
+          if (codeInput.value.trim().length > 0) {
+            cajasInput.focus();
+            cajasInput.select();
+          }
+        }, SCAN_IDLE_MS);
+      });
+    }
+
+    // Mostrar overlay al enviar el formulario
+    const form = document.querySelector('form');
+    const loading = document.getElementById('loading');
+    if (form && loading) {
+      const submitBtn = form.querySelector('button[type="submit"]');
+      form.addEventListener('submit', function () {
+        loading.style.display = 'flex';
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Generando Cargue....';
+        }
+      });
+    }
   });
 </script>
 </html>
