@@ -158,7 +158,7 @@ def verificar_codigo(codigo_raw) -> bool:
         flash(f"Error al verificar código, el codigo no existe", "error")
         return False
     
-def ultimas_cargas(limit: int = 10):
+def ultimas_cargas(limit: int = 30):
     """Retorna las últimas N filas de la tabla cargas_pt ordenadas por fecha desc."""
     try:
         limit = int(limit)
