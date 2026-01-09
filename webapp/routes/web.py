@@ -46,7 +46,7 @@ def index():
         return redirect(url_for('web.index'))
 
     # GET: consultar últimas 10
-    last10 = ultimas_cargas(10)
+    last10 = ultimas_cargas(30)
     return render_template("index.html", last10=last10)
 
 @web_bp.route('/scan', methods=['POST'])
