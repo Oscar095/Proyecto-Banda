@@ -119,7 +119,7 @@ def rotulo_pdf(filename):
 def cargar_directo():
     # GET: renderiza la página
     if request.method == "GET":
-        last10 = ultimas_cargas(10)
+        last10 = ultimas_cargas(30)
         return render_template("cargar_directo.html", form={}, last10=last10)
 
     # POST: admite JSON o formulario
