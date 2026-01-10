@@ -21,7 +21,7 @@ def create_app():
                 flash("Código leído correctamente.", "ok")
             return redirect(url_for("leer_codigos"))
 
-        last10 = ultimas_cargas(10)
+        last10 = ultimas_cargas(30)
         return render_template("index.html", last10=last10)
 
     @app.route("/crear", methods=["GET", "POST"])
