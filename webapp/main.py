@@ -209,7 +209,7 @@ def crear_codigo(docto, cantidad_caja, num_cajas):
             marca = str(df.loc[0, 'marca']).strip()
             bodega_code = str(df.loc[0, 'bodega']).strip()
 
-            if bodega_code == "19":
+            if bodega_code == "17":
                 bodega_code = "018"
             elif bodega_code == "2":
                 bodega_code = "020"
