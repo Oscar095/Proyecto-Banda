@@ -122,8 +122,8 @@ def cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad):
 
                 conn.execute(
                     text("""
-                        INSERT INTO cargas_pt (codigo_raw, codigo_barras, fecha, documento, estado, codigo_error, cantidad)
-                        VALUES (:codigo_raw, :codigo_barras, :fecha, :documento, :estado, :codigo_error, :cantidad)
+                        INSERT INTO cargas_pt (codigo_raw, codigo_barras, fecha, documento, estado, codigo_error, cantidad, payload)
+                        VALUES (:codigo_raw, :codigo_barras, :fecha, :documento, :estado, :codigo_error, :cantidad, :payload)
                     """),
                     {
                         "codigo_raw": codigo_raw,
@@ -132,7 +132,8 @@ def cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad):
                         "documento": docto,
                         "estado": 2,
                         "codigo_error": error_detalle,
-                        "cantidad": cantidad
+                        "cantidad": cantidad,
+                        "payload": str(payload)
                     },
                 )
                 return False
