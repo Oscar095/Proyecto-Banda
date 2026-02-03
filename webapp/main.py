@@ -143,6 +143,101 @@ def cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad):
         # Opcional: loggear e
         return False
 
+
+def process_carga_async(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad):
+    """Ejecuta la llamada al API en background y actualiza la fila en cargas_pt.
+    Se espera que exista una fila previa con codigo_raw insertada con estado=0.
+    """
+    try:
+        payload = {
+            "Documentos": [
+                {
+                "f350_id_tipo_docto": "EPT",
+                "f350_consec_docto": 1,
+                "f350_fecha": str(datetime.datetime.now().strftime('%Y%m%d')),
+                "f350_notas": "Sistema Automatizado",
+                }
+            ],
+            "Movimientos": [
+                {
+                "f470_id_tipo_docto": "EPT",
+                "f470_consec_docto": 1,
+                "f470_nro_registro": 1,
+                "f850_consec_docto": int(docto),
+                "f470_id_item": "",
+                "f470_referencia_item": "",
+                "f470_codigo_barras": str(cod_barras_item),
+                "f470_id_ext1_detalle": "",
+                "f470_id_ext2_detalle": "",
+                "f470_id_bodega": str(bodega), 
+                "f470_id_lote": str(lote),
+                "f470_cant_base_entrega" : int(cantidad)
+                }
+            ]
+        }
+
+        try:
+            response = requests.post(API_URL, json=payload, headers=headers)
+        except Exception as e:
+            # Error de red/solicitud -> actualizar fila como ERROR
+            with engine.begin() as conn:
+                conn.execute(
+                    text("""
+                        UPDATE cargas_pt
+                        SET estado = 2, codigo_error = :codigo_error
+                        WHERE codigo_raw = :codigo_raw
+                    """),
+                    {"codigo_error": f"EXC_POST: {e}", "codigo_raw": codigo_raw}
+                )
+            return False
+
+        if response.ok:
+            with engine.begin() as conn:
+                conn.execute(
+                    text("""
+                        UPDATE cargas_pt
+                        SET estado = 1
+                        WHERE codigo_raw = :codigo_raw
+                    """),
+                    {"codigo_raw": codigo_raw}
+                )
+            return True
+        else:
+            try:
+                data = response.json()
+                error_detalle = (
+                    data.get("detalle", [{}])[0].get("f_detalle") or response.text
+                )
+            except Exception:
+                error_detalle = response.text
+
+            with engine.begin() as conn:
+                conn.execute(
+                    text("""
+                        UPDATE cargas_pt
+                        SET estado = 2, codigo_error = :codigo_error, payload = :payload
+                        WHERE codigo_raw = :codigo_raw
+                    """),
+                    {"codigo_error": error_detalle, "payload": str(payload), "codigo_raw": codigo_raw}
+                )
+            return False
+
+    except Exception as e:
+        # En caso de error inesperado, marca como error
+        try:
+            with engine.begin() as conn:
+                conn.execute(
+                    text("""
+                        UPDATE cargas_pt
+                        SET estado = 2, codigo_error = :codigo_error
+                        WHERE codigo_raw = :codigo_raw
+                    """),
+                    {"codigo_error": f"EXC_BG: {e}", "codigo_raw": codigo_raw}
+                )
+        except Exception:
+            pass
+        return False
+
 def verificar_codigo(codigo_raw) -> bool:
     try:
         with engine.begin() as conn:
@@ -165,15 +260,12 @@ def ultimas_cargas(limit: int = 30):
         limit = int(limit)
         sql = f"""
             SELECT TOP {limit}
-                codigo_raw, 
+                codigo_raw,
                 ops.item,
                 cargas_pt.cantidad,
                 ops.marca, ops.tipo_inv,
                 codigo_barras, fecha, documento,
-                case estado 
-                    when 1 then 'PROCESADO'
-                    when 2 then 'ERROR'
-                end as estado, 
+                estado,
                 codigo_error
             FROM cargas_pt
             LEFT JOIN op_numeros ops on cargas_pt.documento = ops.docto
@@ -182,7 +274,16 @@ def ultimas_cargas(limit: int = 30):
         """
         with engine.begin() as conn:
             result = conn.execute(text(sql))
-            return [dict(row._mapping) for row in result]
+            rows = [dict(row._mapping) for row in result]
+            # añade flag is_today para facilitar la plantilla
+            today = datetime.datetime.now().date()
+            for r in rows:
+                try:
+                    r_fecha = r.get('fecha')
+                    r['is_today'] = (r_fecha.date() == today) if r_fecha is not None else False
+                except Exception:
+                    r['is_today'] = False
+            return rows
     except Exception as e:
         flash(f"Error al cargar últimas filas: {e}", "error")
         return []    

@@ -38,8 +38,8 @@
     th, td { border: 1px solid #ddd; padding: 8px; font-size: 0.8rem; word-break: break-word; overflow-wrap: anywhere; white-space: normal; }
     th { background: #f5f5f5; text-align: center; }
 
-    /* Ancho fijo para la columna Error */
-    .col-error { width: 250px; max-width: 250px; }
+    /* Ancho fijo para la columna Error (reducido para más espacio) */
+    .col-error { width: 140px; max-width: 140px; }
 
     /* === Overlay de carga === */
     .loading-overlay {
@@ -118,7 +118,7 @@
         <h2>Últimas 30 cargas</h2>
         <table>
           <thead>
-            <tr>
+              <tr>
               <th>Item</th>
               <th>Cantidad</th>
               <th>Fecha</th>
@@ -128,12 +128,22 @@
           </thead>
           <tbody>
             {% for r in last10 %}
-              <tr>
+              {%- set is_pending = (r.is_today and r.estado == 0) -%}
+              {%- set is_error_row = (r.is_today and (r.estado == 2 or (r.codigo_error is not none and r.codigo_error|string != ''))) -%}
+              <tr class="{% if is_pending %}row-pending{% elif is_error_row %}row-error{% endif %}">
                 <td>{{ r.item }}   {{ r.marca }} </td>
                 <td>{{ r.cantidad }}</td>
                 <td>{{ r.fecha.strftime('%m-%d') if r.fecha else '' }}</td>
                 <td>{{ r.documento }}</td>
-                <td class="col-error">{{ r.codigo_error }}</td>
+                <td class="col-error">
+                  {% if r.is_today and r.estado == 0 %}
+                    <span class="pending-wrap" title="Procesando">
+                      <div class="small-spinner" aria-hidden="true"></div>
+                      <span class="pending-text">Cargando...</span>
+                    </span>
+                  {% endif %}
+                  {{ r.codigo_error }}
+                </td>
               </tr>
             {% endfor %}
           </tbody>
@@ -143,60 +153,89 @@
       {% endif %}
     </div>
   </main>
+  </main>
 
-  <!-- Overlay de carga (oculto por defecto) -->
-  <div id="loading" class="loading-overlay" aria-live="polite" aria-busy="true">
-    <div class="loading-card">
-      <div class="spinner" aria-hidden="true"></div>
-      <span>Generando Cargue....</span>
-    </div>
-  </div>
-</body>
-<script>
-  // Enfocar siempre el campo "Codigo Siesa" al cargar la página
-  window.addEventListener('DOMContentLoaded', function () {
-    const codeInput = document.getElementById('code_siesa');
-    const cajasInput = document.getElementById('num_cajas');
-    if (codeInput) { codeInput.focus(); codeInput.select(); }
+  <script>
+    // Polling para refrescar la tabla de 'Últimas cargas'
+    const POLL_MS = 10000; // intervalo de polling en ms
 
-    // Mover el cursor a "Numero de Cajas" cuando el lector finaliza
-    if (codeInput && cajasInput) {
-      // 1) Si el lector envía Enter (muy común), evita submit y pasa al siguiente campo
-      codeInput.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          cajasInput.focus();
-          cajasInput.select();
-        }
-      });
-
-      // 2) Heurística: si hay una ráfaga de caracteres y se detiene, enfoca el siguiente
-      let scanTimer;
-      const SCAN_IDLE_MS = 250; // 200–400ms suele funcionar bien
-      codeInput.addEventListener('input', function () {
-        clearTimeout(scanTimer);
-        scanTimer = setTimeout(function () {
-          if (codeInput.value.trim().length > 0) {
-            cajasInput.focus();
-            cajasInput.select();
-          }
-        }, SCAN_IDLE_MS);
-      });
+    function escapeHtml(s) {
+      if (!s && s !== 0) return '';
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
-    // Mostrar overlay al enviar el formulario
-    const form = document.querySelector('form');
-    const loading = document.getElementById('loading');
-    if (form && loading) {
-      const submitBtn = form.querySelector('button[type="submit"]');
-      form.addEventListener('submit', function () {
-        loading.style.display = 'flex';
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.textContent = 'Generando Cargue....';
+    function buildRows(data) {
+      let html = '';
+      // mapa para conservar mensajes de error previos por codigo_raw
+      window._prevErrors = window._prevErrors || {};
+      data.forEach(r => {
+        const is_today = !!r.is_today;
+        const estado = Number(r.estado || 0);
+        const is_pending = is_today && estado === 0;
+        const is_error = is_today && (estado === 2 || (r.codigo_error && String(r.codigo_error).trim() !== ''));
+        const rowClass = is_pending ? 'row-pending' : (is_error ? 'row-error' : '');
+        const fecha = r.fecha ? new Date(r.fecha).toLocaleDateString(undefined, {month:'2-digit', day:'2-digit'}) : '';
+        const itemMarca = (r.item? escapeHtml(r.item) : '') + ' ' + (r.marca? escapeHtml(r.marca) : '');
+        let errorText = r.codigo_error || '';
+        // si el backend devuelve vacío, reutilizar el mensaje anterior si existía
+        if ((!errorText || String(errorText).trim() === '') && window._prevErrors[r.codigo_raw]) {
+          errorText = window._prevErrors[r.codigo_raw];
         }
+        // actualizar cache local cuando venga valor
+        if (errorText && String(errorText).trim() !== '') {
+          window._prevErrors[r.codigo_raw] = String(errorText);
+        }
+
+        let errorCell = '';
+        if (is_pending) {
+          errorCell += '<span class="pending-wrap" title="Procesando"><div class="small-spinner" aria-hidden="true"></div><span class="pending-text">Cargando...</span></span> ';
+        }
+        errorCell += escapeHtml(errorText || '');
+
+        html += `<tr class="${rowClass}">` +
+                `<td>${itemMarca}</td>` +
+                `<td>${escapeHtml(r.cantidad)}</td>` +
+                `<td>${fecha}</td>` +
+                `<td>${escapeHtml(r.documento)}</td>` +
+                `<td class="col-error">${errorCell}</td>` +
+                `</tr>`;
       });
+      return html;
     }
-  });
-</script>
+
+    async function poll() {
+      try {
+        const base = window.location.pathname.replace(/\/$/, '');
+        const res = await fetch(base + '/status', {cache: 'no-store'});
+        if (!res.ok) return;
+        const data = await res.json();
+        const tbody = document.querySelector('table tbody');
+        if (tbody) tbody.innerHTML = buildRows(data);
+      } catch (e) {
+        // ignore transient errors
+      }
+    }
+
+    // iniciar polling periódico
+    window.addEventListener('DOMContentLoaded', function() {
+      // primer fetch inmediato
+      poll();
+      setInterval(poll, POLL_MS);
+    });
+  </script>
+
+  <style>
+    /* Spinner small (in-table) */
+    .small-spinner { width:16px; height:16px; border:3px solid #e5e7eb; border-top-color:#111827; border-radius:50%; animation:spin .8s linear infinite; display:inline-block; vertical-align:middle; }
+    .pending-wrap { display:inline-flex; gap:8px; align-items:center; }
+    .pending-text { font-size:0.85rem; color:#7a4b00; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .row-error { background: #ffecec; }
+    .row-pending { background: #fff3e0; } /* naranja pálido */
+  </style>
 </html>

@@ -1,6 +1,8 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, send_from_directory, current_app, abort
 # Cambia el import para evitar colisión de nombres con la vista
-from ..main import cargar_datos, cargar_op_desde_siesa, verificar_codigo, ultimas_cargas, crear_rotulo, crear_codigo
+from ..main import cargar_datos, cargar_op_desde_siesa, verificar_codigo, ultimas_cargas, crear_rotulo, crear_codigo, process_carga_async, engine
+from sqlalchemy import text
+import threading
 import os
 import datetime
 import time
@@ -159,14 +161,37 @@ def cargar_directo():
                 return jsonify({'success': False, 'message': msg}), 409
             flash(msg, 'error')
             return redirect(url_for('web.cargar_directo'))
-
+        # Inserta registro pendiente (estado=0) y lanza procesamiento en background
         docto, cod_barras_item, bodega, lote, cantidad = parse_barcode(codigo_raw)
-        result = cargar_datos(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad)
-        if result is False:
-            flash('No se pudo enviar la carga.', 'error')
-        else:
-            flash('Carga enviada correctamente.', 'success')
-    
+        try:
+            with engine.begin() as conn:
+                conn.execute(
+                    text("""
+                        INSERT INTO cargas_pt (codigo_raw, codigo_barras, fecha, documento, estado, cantidad)
+                        VALUES (:codigo_raw, :codigo_barras, :fecha, :documento, :estado, :cantidad)
+                    """),
+                    {
+                        "codigo_raw": codigo_raw,
+                        "codigo_barras": cod_barras_item,
+                        "fecha": datetime.datetime.now(),
+                        "documento": docto,
+                        "estado": 0,
+                        "cantidad": cantidad,
+                    },
+                )
+        except Exception as e:
+            if request.is_json:
+                return jsonify({'success': False, 'message': f'No se pudo crear registro inicial: {e}'}), 500
+            flash(f'No se pudo crear registro inicial: {e}', 'error')
+            return redirect(url_for('web.cargar_directo'))
+
+        # lanzar hilo: no bloqueante
+        thread = threading.Thread(target=process_carga_async, args=(codigo_raw, docto, cod_barras_item, bodega, lote, cantidad), daemon=True)
+        thread.start()
+
+        if request.is_json:
+            return jsonify({'success': True, 'message': 'Carga iniciada en background', 'codigo_raw': codigo_raw}), 202
+        flash('Carga iniciada en segundo plano.', 'success')
         return redirect(url_for('web.cargar_directo'))
 
     except Exception as e:
@@ -174,3 +199,34 @@ def cargar_directo():
             return jsonify({'success': False, 'message': str(e)}), 400
         flash(f'Error al cargar: {e}', 'error')
         return redirect(url_for('web.cargar_directo'))
+
+
+
+@web_bp.get('/cargar_directo/status')
+def cargar_directo_status():
+    """Devuelve las últimas cargas en formato JSON (serializable)."""
+    try:
+        rows = ultimas_cargas(30)
+        out = []
+        for r in rows:
+            rr = dict(r)
+            # serializar fecha a ISO si existe
+            f = rr.get('fecha')
+            try:
+                if hasattr(f, 'isoformat'):
+                    rr['fecha'] = f.isoformat()
+                else:
+                    rr['fecha'] = None
+            except Exception:
+                rr['fecha'] = None
+            # asegurar que campos textuales sean cadenas para JSON
+            for key in ('codigo_error', 'item', 'marca', 'cantidad', 'documento', 'codigo_barras'):
+                try:
+                    v = rr.get(key)
+                    rr[key] = None if v is None else str(v)
+                except Exception:
+                    rr[key] = None
+            out.append(rr)
+        return jsonify(out)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
